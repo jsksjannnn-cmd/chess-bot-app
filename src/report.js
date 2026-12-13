@@ -14,7 +14,7 @@ export function buildCsv(headers, moves, results) {
         ['Чёрные', headers.Black ?? ''],
         ['Результат', headers.Result ?? '*'],
         [],
-        ['№', 'Цвет', 'Ход', 'Лучший ход', 'Оценка хода', 'Потеря, цп', 'Оценка позиции, цп', 'Глубина']
+        ['№', 'Цвет', 'Ход', 'Лучший ход', 'Оценка хода', 'Потеря, цп', 'Оценка позиции', 'Мат, ходов', 'Глубина']
     ]
 
     moves.forEach((move, index) => {
@@ -26,7 +26,8 @@ export function buildCsv(headers, moves, results) {
             result.bestSan ?? '',
             result.verdict,
             result.loss ?? '',
-            result.evalScore ?? '',
+            result.evalMate === null || result.evalMate === undefined ? result.evalScore ?? '' : '',
+            result.evalMate ?? '',
             result.depth ?? ''
         ])
     })

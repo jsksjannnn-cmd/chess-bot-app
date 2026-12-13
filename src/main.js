@@ -1,5 +1,7 @@
 import { Chess } from 'chess.js'
+import { parsePgn } from './chess-analysis.js'
 import { buildCsv } from './report.js'
+import { StockfishClient } from './stockfish.js'
 
 const examplePgn = `1. e4 e5 2. Nf3 Nc6
 3. Bc4 Bc5 4. c3 Nf6
@@ -41,15 +43,25 @@ const nextButton = document.querySelector('#next-move')
 const firstButton = document.querySelector('#first-move')
 const lastButton = document.querySelector('#last-move')
 const flipBoardButton = document.querySelector('#flip-board')
+const moveArrow = document.querySelector('#move-arrow-line')
+const promotionPicker = document.querySelector('#promotion-picker')
 
-const worker = new Worker('./analysis-worker.js')
+const ANALYSIS_DEPTH = { 2: 8, 3: 11, 4: 14 }
 let requestId = 0
 let moves = []
 let moveResults = []
+let positionSuggestions = []
 let currentPly = 0
 let startFen = new Chess().fen()
+let currentFen = startFen
 let gameHeaders = {}
 let boardFlipped = false
+let stockfish = null
+let analysisComplete = false
+let analysisCancelled = false
+let selectedSquare = null
+let selectedLegalMoves = []
+let pendingPromotion = null
 
 pgnInput.value = examplePgn
 
@@ -92,20 +104,57 @@ form.addEventListener('submit', (event) => {
     cancelButton.disabled = false
     downloadReport.disabled = true
 
-    if (requestId) worker.postMessage({ type: 'cancel', requestId })
+    const previousSearch = stockfish?.cancel() ?? Promise.resolve()
+    analysisCancelled = true
     requestId += 1
-    worker.postMessage({
-        type: 'analyze',
-        requestId,
-        pgn: pgnInput.value,
-        level: Number(engineLevel.value)
-    })
+    const activeRequest = requestId
+
+    let game
+    try {
+        game = parsePgn(pgnInput.value)
+    } catch (error) {
+        showError(error instanceof Error ? error.message : 'Не удалось прочитать PGN.')
+        finishAnalysis()
+        return
+    }
+
+    moves = game.moves
+    moveResults = Array(moves.length).fill(null)
+    positionSuggestions = Array(moves.length + 1).fill(null)
+    currentPly = 0
+    startFen = moves[0].before
+    currentFen = startFen
+    gameHeaders = game.headers
+    selectedSquare = null
+    selectedLegalMoves = []
+    analysisComplete = false
+    analysisCancelled = false
+    promotionPicker.hidden = true
+    analysisPanel.hidden = false
+    const players = [gameHeaders.White, gameHeaders.Black].filter(Boolean).join(' — ')
+    gameMeta.textContent = [players, gameHeaders.Result && gameHeaders.Result !== '*' ? gameHeaders.Result : '']
+        .filter(Boolean)
+        .join(' · ') || 'Партия без заголовков'
+    engineLabel.textContent = `STOCKFISH 19 · ${engineLevel.selectedOptions[0].text.toUpperCase()}`
+    renderMoveRows()
+    renderEvaluationChart()
+    updateSummary()
+    analysisProgress.textContent = `Подготовка движка · 0 / ${moves.length}`
+    analysisBar.max = moves.length
+    analysisBar.value = 0
+    renderPosition()
+    analysisPanel.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
+    void runAnalysis(activeRequest, ANALYSIS_DEPTH[Number(engineLevel.value)], previousSearch)
 })
 
-cancelButton.addEventListener('click', () => {
+cancelButton.addEventListener('click', async () => {
     cancelButton.disabled = true
     analysisProgress.textContent = 'Останавливаю…'
-    worker.postMessage({ type: 'cancel', requestId })
+    analysisCancelled = true
+    await stockfish?.cancel()
+    analysisProgress.textContent = `Остановлено · ${moveResults.filter(Boolean).length} / ${moves.length}`
+    finishAnalysis()
 })
 
 downloadReport.addEventListener('click', () => {
@@ -118,70 +167,6 @@ downloadReport.addEventListener('click', () => {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 })
 
-worker.addEventListener('message', ({ data }) => {
-    if (data.requestId !== requestId) return
-
-    if (data.type === 'error') {
-        showError(data.message)
-        finishAnalysis()
-        return
-    }
-
-    if (data.type === 'loaded') {
-        moves = data.moves
-        moveResults = Array(moves.length).fill(null)
-        currentPly = 0
-        startFen = data.startFen
-        gameHeaders = data.headers
-        analysisPanel.hidden = false
-        const players = [data.headers.White, data.headers.Black].filter(Boolean).join(' — ')
-        gameMeta.textContent = [players, data.headers.Result && data.headers.Result !== '*' ? data.headers.Result : '']
-            .filter(Boolean)
-            .join(' · ') || 'Партия без заголовков'
-        engineLabel.textContent = `ЛОКАЛЬНЫЙ ДВИЖОК · ${engineLevel.selectedOptions[0].text.toUpperCase()}`
-        renderMoveRows()
-        renderEvaluationChart()
-        updateSummary()
-        renderPosition()
-        analysisProgress.textContent = `0 / ${moves.length}`
-        analysisBar.max = moves.length
-        analysisBar.value = 0
-        analysisPanel.scrollIntoView({ behavior: 'smooth', block: 'start' })
-        return
-    }
-
-    if (data.type === 'move-result') {
-        moveResults[data.index] = data.result
-        updateMoveRow(data.index)
-        renderEvaluationChart()
-        updateSummary()
-        if (currentPly === data.index + 1) renderPosition()
-        return
-    }
-
-    if (data.type === 'progress') {
-        analysisProgress.textContent = `${data.completed} / ${data.total}`
-        analysisBar.value = data.completed
-        return
-    }
-
-    if (data.type === 'complete' || data.type === 'cancelled') {
-        if (data.type === 'complete') {
-            analysisProgress.textContent = 'Готово'
-            analysisBar.value = analysisBar.max
-            downloadReport.disabled = false
-        } else {
-            analysisProgress.textContent = `Остановлено · ${moveResults.filter(Boolean).length} / ${moves.length}`
-        }
-        finishAnalysis()
-    }
-})
-
-worker.addEventListener('error', () => {
-    showError('Не удалось запустить локальный шахматный движок.')
-    finishAnalysis()
-})
-
 previousButton.addEventListener('click', () => setPly(currentPly - 1))
 nextButton.addEventListener('click', () => setPly(currentPly + 1))
 firstButton.addEventListener('click', () => setPly(0))
@@ -190,6 +175,15 @@ flipBoardButton.addEventListener('click', () => {
     boardFlipped = !boardFlipped
     flipBoardButton.setAttribute('aria-pressed', String(boardFlipped))
     renderPosition()
+})
+
+promotionPicker.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-promotion]')
+    if (!button || !pendingPromotion) return
+    const move = selectedLegalMoves.find(({ from, to, promotion }) =>
+        from === pendingPromotion.from && to === pendingPromotion.to && promotion === button.dataset.promotion
+    )
+    if (move) playBoardMove(move)
 })
 
 document.addEventListener('keydown', (event) => {
@@ -226,6 +220,100 @@ function finishAnalysis() {
     analyzeButton.querySelector('span:last-child').textContent = 'Разобрать партию'
     cancelButton.hidden = true
     cancelButton.disabled = false
+}
+
+async function runAnalysis(activeRequest, depth, previousSearch) {
+    try {
+        await previousSearch
+        if (activeRequest !== requestId || analysisCancelled) return
+
+        stockfish ??= new StockfishClient()
+        await stockfish.ready()
+        if (activeRequest !== requestId || analysisCancelled) return
+
+        for (let index = 0; index < moves.length; index += 1) {
+            if (activeRequest !== requestId || analysisCancelled) return
+            const result = await stockfish.analyze(moves[index], depth, (currentDepth) => {
+                if (activeRequest === requestId) {
+                    analysisProgress.textContent = `${index + 1} / ${moves.length} · глубина ${currentDepth}`
+                    analysisBar.value = index
+                }
+            })
+            if (activeRequest !== requestId || result.cancelled) return
+
+            moveResults[index] = result
+            positionSuggestions[index] = result.bestMove ?? null
+            updateMoveRow(index)
+            renderEvaluationChart()
+            updateSummary()
+            if (currentPly === index + 1) renderPosition()
+            analysisBar.value = index + 1
+        }
+
+        const finalFen = moves.at(-1)?.after ?? startFen
+        if (!new Chess(finalFen).isGameOver()) {
+            const suggestion = await stockfish.suggest(finalFen, depth, (currentDepth) => {
+                if (activeRequest === requestId) {
+                    analysisProgress.textContent = `Финальная позиция · глубина ${currentDepth}`
+                }
+            })
+            if (activeRequest !== requestId || suggestion.cancelled) return
+            positionSuggestions[moves.length] = suggestion.bestMove
+        }
+
+        analysisComplete = true
+        analysisProgress.textContent = 'Готово'
+        analysisBar.value = analysisBar.max
+        downloadReport.disabled = false
+        renderPosition()
+        finishAnalysis()
+    } catch (error) {
+        if (activeRequest !== requestId) return
+        showError(error instanceof Error ? error.message : 'Не удалось запустить Stockfish 19.')
+        analysisProgress.textContent = 'Ошибка анализа'
+        finishAnalysis()
+    }
+}
+
+async function analyzeBoardMove(activeRequest, index, depth) {
+    try {
+        stockfish ??= new StockfishClient()
+        const result = await stockfish.analyze(moves[index], depth, (currentDepth) => {
+            if (activeRequest === requestId) {
+                analysisProgress.textContent = `Ваш ход · глубина ${currentDepth}`
+            }
+        })
+        if (activeRequest !== requestId || result.cancelled) return
+
+        moveResults[index] = result
+        positionSuggestions[index] = result.bestMove ?? null
+        updateMoveRow(index)
+        renderEvaluationChart()
+        updateSummary()
+
+        const finalFen = moves[index].after
+        if (!new Chess(finalFen).isGameOver()) {
+            const suggestion = await stockfish.suggest(finalFen, depth, (currentDepth) => {
+                if (activeRequest === requestId) {
+                    analysisProgress.textContent = `Ответ движка · глубина ${currentDepth}`
+                }
+            })
+            if (activeRequest !== requestId || suggestion.cancelled) return
+            positionSuggestions[index + 1] = suggestion.bestMove
+        }
+
+        analysisComplete = true
+        analysisProgress.textContent = 'Готово'
+        analysisBar.value = analysisBar.max
+        downloadReport.disabled = false
+        renderPosition()
+        finishAnalysis()
+    } catch (error) {
+        if (activeRequest !== requestId) return
+        showError(error instanceof Error ? error.message : 'Не удалось проанализировать ход.')
+        analysisProgress.textContent = 'Ошибка анализа'
+        finishAnalysis()
+    }
 }
 
 function updateSummary() {
@@ -286,8 +374,94 @@ function updateMoveRow(index) {
         : 'Лучший ход: нет данных'
 }
 
+function handleBoardSquare(squareName) {
+    if (!analysisComplete) return
+
+    const chess = new Chess(currentFen)
+    if (selectedSquare) {
+        const targets = selectedLegalMoves.filter(({ to }) => to === squareName)
+        if (targets.length) {
+            if (targets.length > 1 && targets.some(({ promotion }) => promotion)) {
+                pendingPromotion = { from: selectedSquare, to: squareName }
+                promotionPicker.hidden = false
+                boardNote.textContent = 'Выберите фигуру для превращения пешки.'
+                return
+            }
+            playBoardMove(targets[0])
+            return
+        }
+    }
+
+    const piece = chess.get(squareName)
+    if (piece?.color === chess.turn()) {
+        selectedSquare = squareName
+        selectedLegalMoves = chess.moves({ square: squareName, verbose: true })
+        pendingPromotion = null
+    } else {
+        selectedSquare = null
+        selectedLegalMoves = []
+        pendingPromotion = null
+    }
+    promotionPicker.hidden = true
+    renderPosition()
+}
+
+function playBoardMove(selectedMove) {
+    const chess = new Chess(currentFen)
+    const move = chess.move({
+        from: selectedMove.from,
+        to: selectedMove.to,
+        ...(selectedMove.promotion ? { promotion: selectedMove.promotion } : {})
+    })
+    if (!move) return
+
+    const branchMove = {
+        before: currentFen,
+        after: chess.fen(),
+        color: move.color,
+        from: move.from,
+        to: move.to,
+        lan: `${move.from}${move.to}${move.promotion ?? ''}`,
+        san: move.san
+    }
+    moves = moves.slice(0, currentPly)
+    moveResults = moveResults.slice(0, currentPly)
+    positionSuggestions = positionSuggestions.slice(0, currentPly + 1)
+    moves.push(branchMove)
+    moveResults.push(null)
+    currentPly = moves.length
+    currentFen = branchMove.after
+    gameHeaders = { ...gameHeaders, Result: '*' }
+    selectedSquare = null
+    selectedLegalMoves = []
+    pendingPromotion = null
+    promotionPicker.hidden = true
+    analysisComplete = false
+    analysisCancelled = false
+    requestId += 1
+    const activeRequest = requestId
+    const depth = ANALYSIS_DEPTH[Number(engineLevel.value)]
+
+    analyzeButton.disabled = true
+    analyzeButton.querySelector('span:last-child').textContent = 'Анализ хода…'
+    cancelButton.hidden = false
+    cancelButton.disabled = false
+    downloadReport.disabled = true
+    analysisProgress.textContent = 'Анализ вашего хода…'
+    analysisBar.max = moves.length
+    analysisBar.value = moves.length - 1
+
+    renderMoveRows()
+    renderEvaluationChart()
+    updateSummary()
+    renderPosition()
+    gameMeta.textContent = [gameHeaders.White, gameHeaders.Black].filter(Boolean).join(' — ') || 'Своя линия'
+    void analyzeBoardMove(activeRequest, moves.length - 1, depth)
+}
+
 function renderPosition() {
     const fen = currentPly === 0 ? startFen : moves[currentPly - 1].after
+    currentFen = fen
     const chess = new Chess(fen)
     const squares = chess.board()
     const previousMove = currentPly > 0 ? moves[currentPly - 1] : null
@@ -299,15 +473,21 @@ function renderPosition() {
         files.forEach((file, columnIndex) => {
             const squareName = `${file}${rank}`
             const piece = squares[8 - Number(rank)][file.charCodeAt(0) - 97]
-            const square = document.createElement('div')
+            const square = document.createElement('button')
+            square.type = 'button'
             square.className = `square ${(rowIndex + columnIndex) % 2 === 0 ? 'light' : 'dark'}`
-            square.setAttribute('role', 'gridcell')
+            square.dataset.square = squareName
             square.setAttribute('aria-label', piece
                 ? `${squareName}, ${piece.color === 'w' ? 'белые' : 'чёрные'}: ${piece.type}`
                 : squareName)
+            square.addEventListener('click', () => handleBoardSquare(squareName))
 
             if (previousMove && (squareName === previousMove.from || squareName === previousMove.to)) {
                 square.classList.add('last-move')
+            }
+            if (squareName === selectedSquare) square.classList.add('selected-square')
+            if (selectedLegalMoves.some(({ to }) => to === squareName)) {
+                square.classList.add(piece ? 'legal-capture' : 'legal-target')
             }
 
             if (piece) {
@@ -336,12 +516,22 @@ function renderPosition() {
         ? 'Начальная позиция'
         : `Ход ${Math.ceil(currentPly / 2)} · ${moves[currentPly - 1].san}`
     moveCounter.textContent = `${currentPly} / ${moves.length}`
-    boardNote.textContent = chess.isCheck() ? `Шах королю ${turn}` : `Ход ${turn}`
+    if (!analysisComplete) {
+        boardNote.textContent = chess.isCheck() ? `Шах королю ${turn} · анализируется` : `Ход ${turn} · идёт анализ`
+    } else if (pendingPromotion) {
+        boardNote.textContent = 'Выберите фигуру для превращения пешки.'
+    } else if (selectedSquare) {
+        boardNote.textContent = `Выберите клетку для фигуры на ${selectedSquare}.`
+    } else if (chess.isGameOver()) {
+        boardNote.textContent = chess.isCheckmate() ? 'Мат · партия завершена' : 'Партия завершена'
+    } else {
+        boardNote.textContent = `${chess.isCheck() ? `Шах королю ${turn} · ` : ''}Выберите фигуру и клетку, чтобы сыграть ход.`
+    }
 
     const latestResult = currentPly > 0 ? moveResults[currentPly - 1] : null
     positionEval.textContent = latestResult?.evalScore == null
         ? '—'
-        : formatEvaluation(latestResult.evalScore)
+        : formatEvaluation(latestResult.evalScore, latestResult.evalMate)
     positionEval.title = 'Оценка позиции после хода; плюс означает перевес белых'
 
     previousButton.disabled = currentPly === 0
@@ -352,7 +542,39 @@ function renderPosition() {
     moveList.querySelectorAll('.move-row').forEach((row) => {
         row.classList.toggle('selected', Number(row.dataset.ply) === currentPly)
     })
+    updateMoveArrow()
     updateChartSelection()
+}
+
+function updateMoveArrow() {
+    const bestMove = positionSuggestions[currentPly]
+    if (!analysisComplete || !bestMove || bestMove === '(none)') {
+        moveArrow.setAttribute('visibility', 'hidden')
+        return
+    }
+
+    const ranks = boardFlipped ? ['1', '2', '3', '4', '5', '6', '7', '8'] : ['8', '7', '6', '5', '4', '3', '2', '1']
+    const files = boardFlipped ? ['h', 'g', 'f', 'e', 'd', 'c', 'b', 'a'] : ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+    const from = bestMove.slice(0, 2)
+    const to = bestMove.slice(2, 4)
+    const x1 = (files.indexOf(from[0]) + 0.5) * 100
+    const y1 = (ranks.indexOf(from[1]) + 0.5) * 100
+    const x2 = (files.indexOf(to[0]) + 0.5) * 100
+    const y2 = (ranks.indexOf(to[1]) + 0.5) * 100
+    const length = Math.hypot(x2 - x1, y2 - y1)
+    if (!length) {
+        moveArrow.setAttribute('visibility', 'hidden')
+        return
+    }
+    const startInset = 22
+    const endInset = 32
+    const directionX = (x2 - x1) / length
+    const directionY = (y2 - y1) / length
+    moveArrow.setAttribute('x1', String(x1 + directionX * startInset))
+    moveArrow.setAttribute('y1', String(y1 + directionY * startInset))
+    moveArrow.setAttribute('x2', String(x2 - directionX * endInset))
+    moveArrow.setAttribute('y2', String(y2 - directionY * endInset))
+    moveArrow.setAttribute('visibility', 'visible')
 }
 
 function renderEvaluationChart() {
@@ -413,11 +635,11 @@ function renderEvaluationChart() {
             r: 4,
             tabindex: 0,
             role: 'button',
-            'aria-label': `Ход ${index + 1}: ${formatEvaluation(score)}; ${result.verdict}`,
+            'aria-label': `Ход ${index + 1}: ${formatEvaluation(score, result.evalMate)}; ${result.verdict}`,
             class: `chart-point${currentPly === index + 1 ? ' selected' : ''}`
         })
         const title = document.createElementNS(namespace, 'title')
-        title.textContent = `Ход ${index + 1}: ${formatEvaluation(score)}`
+        title.textContent = `Ход ${index + 1}: ${formatEvaluation(score, result.evalMate)}`
         point.append(title)
         point.addEventListener('click', () => setPly(index + 1))
         point.addEventListener('keydown', (event) => {
@@ -439,7 +661,8 @@ function formatScore(centipawns) {
     return centipawns >= 100 ? `${(centipawns / 100).toFixed(1)} п.` : `${centipawns} цп`
 }
 
-function formatEvaluation(centipawns) {
+function formatEvaluation(centipawns, mate = null) {
+    if (mate !== null) return `${mate > 0 ? '+' : ''}#${Math.abs(mate)}`
     const pawns = centipawns / 100
     return `${pawns > 0 ? '+' : ''}${pawns.toFixed(2)}`
 }

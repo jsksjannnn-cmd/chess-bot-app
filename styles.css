@@ -8,8 +8,8 @@
     --line: rgba(215, 231, 220, 0.1);
     --accent: #c8f169;
     --accent-ink: #1c2712;
-    --light-square: #dce5ce;
-    --dark-square: #76916b;
+    --light-square: #f0d9b5;
+    --dark-square: #b58863;
     --danger: #ff8e86;
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
@@ -514,6 +514,31 @@ textarea:focus {
     box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
 }
 
+.board-wrap {
+    position: relative;
+    width: 100%;
+}
+
+.move-arrow {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.move-arrow line {
+    stroke: rgba(67, 151, 53, 0.88);
+    stroke-linecap: round;
+    stroke-width: 13;
+    marker-end: url(#arrowhead);
+}
+
+.move-arrow marker path {
+    fill: rgba(67, 151, 53, 0.92);
+}
+
 .square {
     position: relative;
     display: grid;
@@ -521,8 +546,19 @@ textarea:focus {
     place-items: center;
     aspect-ratio: 1;
     color: #182019;
-    font-size: clamp(22px, 5vw, 46px);
+    font-size: clamp(24px, 8vw, 46px);
     line-height: 1;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    cursor: pointer;
+    font-family: "DejaVu Sans", "Segoe UI Symbol", serif;
+}
+
+.square:focus-visible {
+    z-index: 1;
+    outline: 3px solid #347a2c;
+    outline-offset: -3px;
 }
 
 .square.light {
@@ -538,13 +574,59 @@ textarea:focus {
 }
 
 .piece-white {
-    color: #fffdf4;
-    text-shadow: 0 2px 2px rgba(15, 23, 16, 0.72), 0 0 2px #172017;
+    color: #fffefa;
+    text-shadow: 0 2px 2px rgba(22, 18, 14, 0.9), 0 0 2px #211b15;
 }
 
 .piece-black {
-    color: #202821;
-    text-shadow: 0 1px 1px rgba(255, 255, 255, 0.22);
+    color: #25211d;
+    text-shadow: 0 1px 1px rgba(255, 255, 255, 0.32);
+}
+
+.square.selected-square {
+    background-image: linear-gradient(rgba(247, 235, 91, 0.65), rgba(247, 235, 91, 0.65));
+}
+
+.square.legal-target::after,
+.square.legal-capture::after {
+    position: absolute;
+    z-index: 1;
+    content: "";
+    pointer-events: none;
+}
+
+.square.legal-target::after {
+    width: 26%;
+    height: 26%;
+    border-radius: 50%;
+    background: rgba(40, 50, 37, 0.36);
+}
+
+.square.legal-capture::after {
+    inset: 4%;
+    border: 5px solid rgba(40, 50, 37, 0.42);
+    border-radius: 50%;
+}
+
+.promotion-picker {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.promotion-picker button {
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel-raised);
+    color: var(--text);
+    font-size: 23px;
+    cursor: pointer;
 }
 
 .square-coordinate {

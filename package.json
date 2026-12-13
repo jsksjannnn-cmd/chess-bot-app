@@ -4,12 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --outfile=app.js && esbuild src/analysis-worker.js --bundle --minify --outfile=analysis-worker.js",
+    "build": "esbuild src/main.js --bundle --minify --outfile=app.js",
     "test": "node --test"
   },
   "dependencies": {
-    "chess.js": "^1.4.0",
-    "js-chess-engine": "^2.4.6"
+    "chess.js": "^1.4.0"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

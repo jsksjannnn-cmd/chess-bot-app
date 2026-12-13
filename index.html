@@ -104,7 +104,24 @@
                             <span id="position-label">Начальная позиция</span>
                             <span class="eval-pill" id="position-eval" aria-label="Оценка позиции">—</span>
                         </div>
-                        <div class="board" id="board" role="grid" aria-label="Позиция на шахматной доске"></div>
+                        <div class="board-wrap">
+                            <div class="board" id="board" role="grid" aria-label="Позиция на шахматной доске"></div>
+                            <svg class="move-arrow" id="move-arrow" viewBox="0 0 800 800" aria-hidden="true">
+                                <defs>
+                                    <marker id="arrowhead" markerWidth="38" markerHeight="38" refX="34" refY="19" orient="auto" markerUnits="userSpaceOnUse">
+                                        <path d="M0,0 L38,19 L0,38 Z"></path>
+                                    </marker>
+                                </defs>
+                                <line id="move-arrow-line" x1="0" y1="0" x2="0" y2="0"></line>
+                            </svg>
+                        </div>
+                        <div class="promotion-picker" id="promotion-picker" role="group" aria-label="Выберите фигуру для превращения пешки" hidden>
+                            <span>Превратить пешку в:</span>
+                            <button type="button" data-promotion="q" aria-label="Ферзь">♕</button>
+                            <button type="button" data-promotion="r" aria-label="Ладья">♖</button>
+                            <button type="button" data-promotion="b" aria-label="Слон">♗</button>
+                            <button type="button" data-promotion="n" aria-label="Конь">♘</button>
+                        </div>
                         <div class="board-controls">
                             <button class="icon-button" id="first-move" type="button" aria-label="Начало партии" title="В начало">↤</button>
                             <button class="icon-button" id="previous-move" type="button" aria-label="Предыдущий ход" title="Предыдущий ход">←</button>
@@ -113,20 +130,20 @@
                             <button class="icon-button" id="last-move" type="button" aria-label="Конец партии" title="В конец">↦</button>
                             <button class="icon-button flip-button" id="flip-board" type="button" aria-label="Повернуть доску" aria-pressed="false" title="Повернуть доску">⇄</button>
                         </div>
-                        <p class="board-note" id="board-note">Позиция до первого хода</p>
+                        <p class="board-note" id="board-note">Выберите фигуру, затем клетку назначения, чтобы сыграть ход.</p>
                     </section>
 
                     <section class="moves-panel" aria-labelledby="moves-title">
                         <div class="moves-heading">
                             <div>
-                                <p class="eyebrow" id="engine-label">ЛОКАЛЬНЫЙ ДВИЖОК · БАЛАНС</p>
+                                <p class="eyebrow" id="engine-label">STOCKFISH 19 · БАЛАНС</p>
                                 <h3 id="moves-title">Ходы и рекомендации</h3>
                             </div>
                             <span class="analysis-progress" id="analysis-progress" aria-live="polite"></span>
                         </div>
                         <progress class="analysis-bar" id="analysis-bar" max="1" value="0" aria-label="Прогресс анализа"></progress>
                         <div class="move-list" id="move-list" aria-live="polite"></div>
-                        <p class="engine-note">Оценки ориентировочные. Плюс в оценке позиции означает перевес белых.</p>
+                        <p class="engine-note">Stockfish 19 работает на устройстве. Плюс в оценке означает перевес белых; стрелка показывает лучший ход.</p>
                     </section>
                 </div>
             </section>
