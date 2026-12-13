@@ -12,11 +12,11 @@ self.addEventListener('message', ({ data }) => {
     if (data.type === 'analyze') {
         activeRequestId = data.requestId
         cancelled = false
-        analyzeGame(data.requestId, data.pgn)
+        analyzeGame(data.requestId, data.pgn, data.level)
     }
 })
 
-function analyzeGame(requestId, pgn) {
+function analyzeGame(requestId, pgn, level) {
     let game
 
     try {
@@ -53,7 +53,7 @@ function analyzeGame(requestId, pgn) {
         }
 
         try {
-            const result = analyzeMove(moves[index])
+            const result = analyzeMove(moves[index], level)
             self.postMessage({ type: 'move-result', requestId, index, result })
             index += 1
             self.postMessage({ type: 'progress', requestId, completed: index, total: moves.length })

@@ -1,13 +1,9 @@
 import { Chess } from 'chess.js'
 
-const examplePgn = `[Event "Italian Game"]
-[Site "Mini App"]
-[Date "2026.01.01"]
-[White "White"]
-[Black "Black"]
-[Result "*"]
-
-1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 exd4 6. cxd4 Bb4+ *`
+const examplePgn = `1. e4 e5 2. Nf3 Nc6
+3. Bc4 Bc5 4. c3 Nf6
+5. d4 exd4 6. cxd4 Bb4+ *`
+const MAX_FILE_BYTES = 1024 * 1024
 const pieces = {
     w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
     b: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
@@ -16,7 +12,10 @@ const pieces = {
 const form = document.querySelector('#pgn-form')
 const pgnInput = document.querySelector('#pgn-input')
 const analyzeButton = document.querySelector('#analyze-button')
+const cancelButton = document.querySelector('#cancel-analysis')
 const exampleButton = document.querySelector('#load-example')
+const pgnFile = document.querySelector('#pgn-file')
+const engineLevel = document.querySelector('#engine-level')
 const errorMessage = document.querySelector('#error-message')
 const analysisPanel = document.querySelector('#analysis-panel')
 const gameMeta = document.querySelector('#game-meta')
@@ -28,6 +27,12 @@ const boardNote = document.querySelector('#board-note')
 const moveCounter = document.querySelector('#move-counter')
 const moveList = document.querySelector('#move-list')
 const analysisProgress = document.querySelector('#analysis-progress')
+const analysisBar = document.querySelector('#analysis-bar')
+const engineLabel = document.querySelector('#engine-label')
+const summaryAnalyzed = document.querySelector('#summary-analyzed')
+const summaryGood = document.querySelector('#summary-good')
+const summaryInaccuracies = document.querySelector('#summary-inaccuracies')
+const summaryMistakes = document.querySelector('#summary-mistakes')
 const previousButton = document.querySelector('#previous-move')
 const nextButton = document.querySelector('#next-move')
 const firstButton = document.querySelector('#first-move')
@@ -52,27 +57,56 @@ exampleButton.addEventListener('click', () => {
     pgnInput.focus()
 })
 
+pgnFile.addEventListener('change', async () => {
+    const file = pgnFile.files?.[0]
+    if (!file) return
+
+    pgnFile.value = ''
+    if (file.size > MAX_FILE_BYTES) {
+        showError('PGN-файл слишком большой. Максимальный размер — 1 МБ.')
+        return
+    }
+
+    try {
+        pgnInput.value = await file.text()
+        errorMessage.hidden = true
+        pgnInput.focus()
+    } catch {
+        showError('Не удалось прочитать файл. Попробуйте выбрать его ещё раз.')
+    }
+})
+
 form.addEventListener('submit', (event) => {
     event.preventDefault()
     errorMessage.hidden = true
     errorMessage.textContent = ''
-    analysisPanel.hidden = true
     analyzeButton.disabled = true
     analyzeButton.querySelector('span:last-child').textContent = 'Загрузка партии…'
+    cancelButton.hidden = false
+    cancelButton.disabled = false
 
     if (requestId) worker.postMessage({ type: 'cancel', requestId })
     requestId += 1
-    worker.postMessage({ type: 'analyze', requestId, pgn: pgnInput.value })
+    worker.postMessage({
+        type: 'analyze',
+        requestId,
+        pgn: pgnInput.value,
+        level: Number(engineLevel.value)
+    })
+})
+
+cancelButton.addEventListener('click', () => {
+    cancelButton.disabled = true
+    analysisProgress.textContent = 'Останавливаю…'
+    worker.postMessage({ type: 'cancel', requestId })
 })
 
 worker.addEventListener('message', ({ data }) => {
     if (data.requestId !== requestId) return
 
     if (data.type === 'error') {
-        errorMessage.textContent = data.message
-        errorMessage.hidden = false
-        analyzeButton.disabled = false
-        analyzeButton.querySelector('span:last-child').textContent = 'Разобрать партию'
+        showError(data.message)
+        finishAnalysis()
         return
     }
 
@@ -83,9 +117,13 @@ worker.addEventListener('message', ({ data }) => {
         startFen = data.startFen
         analysisPanel.hidden = false
         gameMeta.textContent = [data.headers.White, data.headers.Black].filter(Boolean).join(' — ')
+        engineLabel.textContent = `ЛОКАЛЬНЫЙ ДВИЖОК · ${engineLevel.selectedOptions[0].text.toUpperCase()}`
         renderMoveRows()
+        updateSummary()
         renderPosition()
         analysisProgress.textContent = `0 / ${moves.length}`
+        analysisBar.max = moves.length
+        analysisBar.value = 0
         analysisPanel.scrollIntoView({ behavior: 'smooth', block: 'start' })
         return
     }
@@ -93,27 +131,31 @@ worker.addEventListener('message', ({ data }) => {
     if (data.type === 'move-result') {
         moveResults[data.index] = data.result
         updateMoveRow(data.index)
+        updateSummary()
         if (currentPly === data.index + 1) renderPosition()
         return
     }
 
     if (data.type === 'progress') {
         analysisProgress.textContent = `${data.completed} / ${data.total}`
+        analysisBar.value = data.completed
         return
     }
 
     if (data.type === 'complete' || data.type === 'cancelled') {
-        analyzeButton.disabled = false
-        analyzeButton.querySelector('span:last-child').textContent = 'Разобрать партию'
-        if (data.type === 'complete') analysisProgress.textContent = 'Готово'
+        if (data.type === 'complete') {
+            analysisProgress.textContent = 'Готово'
+            analysisBar.value = analysisBar.max
+        } else {
+            analysisProgress.textContent = `Остановлено · ${moveResults.filter(Boolean).length} / ${moves.length}`
+        }
+        finishAnalysis()
     }
 })
 
 worker.addEventListener('error', () => {
-    errorMessage.textContent = 'Не удалось запустить локальный шахматный движок.'
-    errorMessage.hidden = false
-    analyzeButton.disabled = false
-    analyzeButton.querySelector('span:last-child').textContent = 'Разобрать партию'
+    showError('Не удалось запустить локальный шахматный движок.')
+    finishAnalysis()
 })
 
 previousButton.addEventListener('click', () => setPly(currentPly - 1))
@@ -121,9 +163,54 @@ nextButton.addEventListener('click', () => setPly(currentPly + 1))
 firstButton.addEventListener('click', () => setPly(0))
 lastButton.addEventListener('click', () => setPly(moves.length))
 
+document.addEventListener('keydown', (event) => {
+    if (analysisPanel.hidden || event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.target instanceof HTMLElement && event.target.matches('input, textarea, select, [contenteditable="true"]')) return
+
+    if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        setPly(currentPly - 1)
+    } else if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        setPly(currentPly + 1)
+    } else if (event.key === 'Home') {
+        event.preventDefault()
+        setPly(0)
+    } else if (event.key === 'End') {
+        event.preventDefault()
+        setPly(moves.length)
+    }
+})
+
 function setPly(ply) {
     currentPly = Math.max(0, Math.min(moves.length, ply))
     renderPosition()
+}
+
+function showError(message) {
+    errorMessage.textContent = message
+    errorMessage.hidden = false
+}
+
+function finishAnalysis() {
+    analyzeButton.disabled = false
+    analyzeButton.querySelector('span:last-child').textContent = 'Разобрать партию'
+    cancelButton.hidden = true
+    cancelButton.disabled = false
+}
+
+function updateSummary() {
+    const results = moveResults.filter(Boolean)
+    summaryAnalyzed.textContent = `${results.length} / ${moves.length}`
+    summaryGood.textContent = String(results.filter(({ verdict }) =>
+        verdict === 'Лучший ход' || verdict === 'Хорошо'
+    ).length)
+    summaryInaccuracies.textContent = String(results.filter(({ verdict }) =>
+        verdict === 'Неточность'
+    ).length)
+    summaryMistakes.textContent = String(results.filter(({ verdict }) =>
+        verdict === 'Ошибка' || verdict === 'Грубая ошибка'
+    ).length)
 }
 
 function renderMoveRows() {
@@ -222,10 +309,10 @@ function renderPosition() {
     boardNote.textContent = chess.isCheck() ? `Шах королю ${turn}` : `Ход ${turn}`
 
     const latestResult = currentPly > 0 ? moveResults[currentPly - 1] : null
-    positionEval.textContent = latestResult?.loss == null
+    positionEval.textContent = latestResult?.evalScore == null
         ? '—'
-        : `−${formatScore(latestResult.loss)}`
-    positionEval.title = 'Потеря оценки на выбранном ходе'
+        : formatEvaluation(latestResult.evalScore)
+    positionEval.title = 'Оценка позиции после хода; плюс означает перевес белых'
 
     previousButton.disabled = currentPly === 0
     firstButton.disabled = currentPly === 0
@@ -239,4 +326,9 @@ function renderPosition() {
 
 function formatScore(centipawns) {
     return centipawns >= 100 ? `${(centipawns / 100).toFixed(1)} п.` : `${centipawns} цп`
+}
+
+function formatEvaluation(centipawns) {
+    const pawns = centipawns / 100
+    return `${pawns > 0 ? '+' : ''}${pawns.toFixed(2)}`
 }

@@ -53,6 +53,10 @@ export function parsePgn(pgn) {
 }
 
 export function analyzeMove(move, level = ENGINE_LEVEL) {
+    if (![2, 3, 4].includes(level)) {
+        throw new Error('Выберите один из доступных уровней анализа.')
+    }
+
     const result = new EngineGame(move.before).ai({
         level,
         play: false,
@@ -66,6 +70,7 @@ export function analyzeMove(move, level = ENGINE_LEVEL) {
         return {
             bestSan: null,
             loss: null,
+            evalScore: null,
             verdict: 'Нет оценки',
             grade: ''
         }
@@ -82,6 +87,7 @@ export function analyzeMove(move, level = ENGINE_LEVEL) {
         return {
             bestSan,
             loss: null,
+            evalScore: null,
             verdict: 'Нет оценки',
             grade: '',
             depth: result.depth
@@ -96,6 +102,7 @@ export function analyzeMove(move, level = ENGINE_LEVEL) {
     return {
         bestSan,
         loss,
+        evalScore: played.score,
         verdict: quality.label,
         grade: quality.grade,
         depth: result.depth

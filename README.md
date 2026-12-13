@@ -4,6 +4,10 @@ The GitHub Pages app reads a PGN game, displays a navigable chessboard and
 analyzes each move locally in a web worker. It does not open the external
 Arslanov Chess site or send game data to a server.
 
+Players can paste PGN or load a `.pgn`/`.txt` file, select quick, balanced, or
+deeper analysis, stop a long run, and review engine recommendations and move
+quality. Use the arrow keys to step through the game.
+
 ## Development
 
 - `npm install` installs the PGN parser and JavaScript chess engine.

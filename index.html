@@ -32,17 +32,36 @@
                         <p class="eyebrow">ШАГ 1</p>
                         <h2 id="pgn-title">Загрузите партию</h2>
                     </div>
-                    <button class="text-button" id="load-example" type="button">Загрузить пример</button>
+                    <div class="panel-actions">
+                        <label class="upload-button" for="pgn-file">
+                            <input id="pgn-file" type="file" accept=".pgn,.txt,text/plain">
+                            <span aria-hidden="true">↑</span> Файл PGN
+                        </label>
+                        <button class="text-button" id="load-example" type="button">Пример</button>
+                    </div>
                 </div>
                 <form id="pgn-form">
                     <label class="sr-only" for="pgn-input">Текст партии в формате PGN</label>
-                    <textarea id="pgn-input" spellcheck="false" placeholder="Вставьте PGN, например: 1. e4 e5 2. Nf3 Nc6 ..."></textarea>
+                    <textarea id="pgn-input" maxlength="1000000" spellcheck="false" placeholder="Вставьте PGN, например: 1. e4 e5 2. Nf3 Nc6 ..."></textarea>
                     <div class="form-footer">
-                        <p>Поддерживаются обычные PGN-партии с комментариями и заголовками.</p>
-                        <button class="primary-button" id="analyze-button" type="submit">
-                            <span class="button-icon" aria-hidden="true">⌕</span>
-                            <span>Разобрать партию</span>
-                        </button>
+                        <div class="form-options">
+                            <p>PGN с комментариями и заголовками · максимум 200 ходов</p>
+                            <label class="engine-select">
+                                <span>Движок</span>
+                                <select id="engine-level" aria-label="Точность анализа">
+                                    <option value="2">Быстро</option>
+                                    <option value="3" selected>Баланс</option>
+                                    <option value="4">Глубже</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div class="form-buttons">
+                            <button class="secondary-button" id="cancel-analysis" type="button" hidden>Остановить</button>
+                            <button class="primary-button" id="analyze-button" type="submit">
+                                <span class="button-icon" aria-hidden="true">⌕</span>
+                                <span>Разобрать партию</span>
+                            </button>
+                        </div>
                     </div>
                 </form>
                 <p class="error-message" id="error-message" role="alert" hidden></p>
@@ -57,12 +76,19 @@
                     <div class="analysis-meta" id="game-meta"></div>
                 </div>
 
+                <div class="summary-grid" id="summary-grid" aria-label="Сводка разбора">
+                    <div class="summary-card"><strong id="summary-analyzed">0 / 0</strong><span>ходов разобрано</span></div>
+                    <div class="summary-card"><strong id="summary-good">0</strong><span>точные ходы</span></div>
+                    <div class="summary-card"><strong id="summary-inaccuracies">0</strong><span>неточности</span></div>
+                    <div class="summary-card"><strong id="summary-mistakes">0</strong><span>ошибки</span></div>
+                </div>
+
                 <div class="analysis-layout">
                     <section class="board-panel" aria-label="Шахматная доска">
                         <div class="board-status">
                             <span class="turn-indicator" id="turn-indicator"></span>
                             <span id="position-label">Начальная позиция</span>
-                            <span class="eval-pill" id="position-eval">—</span>
+                            <span class="eval-pill" id="position-eval" aria-label="Оценка позиции">—</span>
                         </div>
                         <div class="board" id="board" role="grid" aria-label="Позиция на шахматной доске"></div>
                         <div class="board-controls">
@@ -78,13 +104,14 @@
                     <section class="moves-panel" aria-labelledby="moves-title">
                         <div class="moves-heading">
                             <div>
-                                <p class="eyebrow">ОЦЕНКА ДВИЖКА · ГЛУБИНА 2–3</p>
+                                <p class="eyebrow" id="engine-label">ЛОКАЛЬНЫЙ ДВИЖОК · БАЛАНС</p>
                                 <h3 id="moves-title">Ходы и рекомендации</h3>
                             </div>
                             <span class="analysis-progress" id="analysis-progress" aria-live="polite"></span>
                         </div>
+                        <progress class="analysis-bar" id="analysis-bar" max="1" value="0" aria-label="Прогресс анализа"></progress>
                         <div class="move-list" id="move-list" aria-live="polite"></div>
-                        <p class="engine-note">Оценки ориентировочные: компактный движок работает локально и не требует открытия внешнего браузера.</p>
+                        <p class="engine-note">Оценки ориентировочные. Плюс в оценке позиции означает перевес белых.</p>
                     </section>
                 </div>
             </section>

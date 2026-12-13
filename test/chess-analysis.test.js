@@ -19,10 +19,13 @@ test('parsePgn rejects empty and move-free input', () => {
 
 test('analyzeMove returns an engine recommendation and bounded loss', () => {
     const { moves } = parsePgn('1. e4 e5 2. Nf3 Nc6 *')
-    const result = analyzeMove(moves[0], 1)
+    const result = analyzeMove(moves[0], 2)
 
     assert.equal(typeof result.bestSan, 'string')
     assert.equal(typeof result.loss, 'number')
+    assert.equal(typeof result.evalScore, 'number')
     assert.ok(result.loss >= 0)
     assert.ok(result.verdict.length > 0)
+    assert.equal(typeof analyzeMove(moves[1], 2).bestSan, 'string')
+    assert.throws(() => analyzeMove(moves[0], 5), /доступных уровней/)
 })
