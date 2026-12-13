@@ -1,0 +1,28 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { analyzeMove, parsePgn } from '../src/chess-analysis.js'
+
+test('parsePgn reads headers and legal move history', () => {
+    const game = parsePgn('[White "Ada"]\n[Black "Babbage"]\n\n1. e4 e5 2. Nf3 Nc6 *')
+
+    assert.equal(game.headers.White, 'Ada')
+    assert.equal(game.headers.Black, 'Babbage')
+    assert.deepEqual(game.moves.map(({ san }) => san), ['e4', 'e5', 'Nf3', 'Nc6'])
+    assert.equal(game.moves[0].before.split(' ')[1], 'w')
+})
+
+test('parsePgn rejects empty and move-free input', () => {
+    assert.throws(() => parsePgn('  '), /Вставьте партию/)
+    assert.throws(() => parsePgn('[Event "Empty"]\n\n*'), /не найдены ходы/)
+    assert.throws(() => parsePgn('not a pgn'), /Проверьте формат записи ходов/)
+})
+
+test('analyzeMove returns an engine recommendation and bounded loss', () => {
+    const { moves } = parsePgn('1. e4 e5 2. Nf3 Nc6 *')
+    const result = analyzeMove(moves[0], 1)
+
+    assert.equal(typeof result.bestSan, 'string')
+    assert.equal(typeof result.loss, 'number')
+    assert.ok(result.loss >= 0)
+    assert.ok(result.verdict.length > 0)
+})

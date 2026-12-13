@@ -3,42 +3,93 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>Анализ шахмат</title>
+    <meta name="theme-color" content="#111916">
+    <title>Шахматный разбор</title>
     <script async src="https://telegram.org/js/telegram-web-app.js"></script>
-    <style>
-        html,
-        body,
-        iframe {
-            width: 100%;
-            height: 100%;
-            margin: 0;
-            border: 0;
-        }
-
-        html,
-        body {
-            overflow: hidden;
-        }
-
-        iframe {
-            position: fixed;
-            inset: 0;
-            display: block;
-        }
-    </style>
+    <link rel="stylesheet" href="./styles.css">
+    <script defer src="./app.js"></script>
 </head>
 <body>
-    <iframe
-        src="https://arslanovchess.com/games-analysis?tab=analysis"
-        title="Анализ шахматных партий"
-        allow="fullscreen; clipboard-read; clipboard-write"
-        allowfullscreen>
-    </iframe>
-    <script>
-        if (window.Telegram && window.Telegram.WebApp) {
-            window.Telegram.WebApp.ready();
-            window.Telegram.WebApp.expand();
-        }
-    </script>
+    <div class="app-shell">
+        <header class="topbar">
+            <a class="brand" href="./" aria-label="Шахматный разбор">
+                <span class="brand-mark" aria-hidden="true">♞</span>
+                <span>ШАХМАТНЫЙ РАЗБОР</span>
+            </a>
+            <span class="local-badge"><span aria-hidden="true"></span> ДВИЖОК ВНУТРИ ПРИЛОЖЕНИЯ</span>
+        </header>
+
+        <main>
+            <section class="intro">
+                <p class="eyebrow">ВАША ПАРТИЯ · ВАШ АНАЛИЗ</p>
+                <h1>Разберите каждый ход</h1>
+                <p class="intro-copy">Вставьте PGN партии — движок найдёт сильные ходы и покажет неточности. Анализ выполняется на вашем устройстве.</p>
+            </section>
+
+            <section class="input-panel" aria-labelledby="pgn-title">
+                <div class="panel-heading">
+                    <div>
+                        <p class="eyebrow">ШАГ 1</p>
+                        <h2 id="pgn-title">Загрузите партию</h2>
+                    </div>
+                    <button class="text-button" id="load-example" type="button">Загрузить пример</button>
+                </div>
+                <form id="pgn-form">
+                    <label class="sr-only" for="pgn-input">Текст партии в формате PGN</label>
+                    <textarea id="pgn-input" spellcheck="false" placeholder="Вставьте PGN, например: 1. e4 e5 2. Nf3 Nc6 ..."></textarea>
+                    <div class="form-footer">
+                        <p>Поддерживаются обычные PGN-партии с комментариями и заголовками.</p>
+                        <button class="primary-button" id="analyze-button" type="submit">
+                            <span class="button-icon" aria-hidden="true">⌕</span>
+                            <span>Разобрать партию</span>
+                        </button>
+                    </div>
+                </form>
+                <p class="error-message" id="error-message" role="alert" hidden></p>
+            </section>
+
+            <section class="analysis-panel" id="analysis-panel" aria-labelledby="analysis-title" hidden>
+                <div class="analysis-heading">
+                    <div>
+                        <p class="eyebrow">ШАГ 2</p>
+                        <h2 id="analysis-title">Разбор партии</h2>
+                    </div>
+                    <div class="analysis-meta" id="game-meta"></div>
+                </div>
+
+                <div class="analysis-layout">
+                    <section class="board-panel" aria-label="Шахматная доска">
+                        <div class="board-status">
+                            <span class="turn-indicator" id="turn-indicator"></span>
+                            <span id="position-label">Начальная позиция</span>
+                            <span class="eval-pill" id="position-eval">—</span>
+                        </div>
+                        <div class="board" id="board" role="grid" aria-label="Позиция на шахматной доске"></div>
+                        <div class="board-controls">
+                            <button class="icon-button" id="first-move" type="button" aria-label="Начало партии" title="В начало">↤</button>
+                            <button class="icon-button" id="previous-move" type="button" aria-label="Предыдущий ход" title="Предыдущий ход">←</button>
+                            <span class="move-counter" id="move-counter">0 / 0</span>
+                            <button class="icon-button" id="next-move" type="button" aria-label="Следующий ход" title="Следующий ход">→</button>
+                            <button class="icon-button" id="last-move" type="button" aria-label="Конец партии" title="В конец">↦</button>
+                        </div>
+                        <p class="board-note" id="board-note">Позиция до первого хода</p>
+                    </section>
+
+                    <section class="moves-panel" aria-labelledby="moves-title">
+                        <div class="moves-heading">
+                            <div>
+                                <p class="eyebrow">ОЦЕНКА ДВИЖКА · ГЛУБИНА 2–3</p>
+                                <h3 id="moves-title">Ходы и рекомендации</h3>
+                            </div>
+                            <span class="analysis-progress" id="analysis-progress" aria-live="polite"></span>
+                        </div>
+                        <div class="move-list" id="move-list" aria-live="polite"></div>
+                        <p class="engine-note">Оценки ориентировочные: компактный движок работает локально и не требует открытия внешнего браузера.</p>
+                    </section>
+                </div>
+            </section>
+        </main>
+        <footer class="footer">Партия обрабатывается локально и никуда не отправляется.</footer>
+    </div>
 </body>
 </html>
