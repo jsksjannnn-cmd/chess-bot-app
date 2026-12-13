@@ -343,6 +343,24 @@ textarea:focus {
     margin-bottom: 18px;
 }
 
+.analysis-heading-actions {
+    display: flex;
+    align-items: flex-end;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.export-button {
+    min-height: 34px;
+    padding: 0 11px;
+    font-size: 10px;
+}
+
+.export-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+}
+
 .summary-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -370,6 +388,85 @@ textarea:focus {
 .summary-card span {
     color: var(--muted);
     font-size: 9px;
+}
+
+.eval-chart-panel {
+    margin-bottom: 21px;
+    padding: 13px 15px 9px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.eval-chart-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.eval-chart-heading h3 {
+    font-size: 12px;
+}
+
+.eval-chart-heading span,
+.chart-legend {
+    color: var(--muted);
+    font-size: 9px;
+}
+
+.eval-chart {
+    display: block;
+    width: 100%;
+    height: 116px;
+    overflow: visible;
+    margin-top: 5px;
+}
+
+.chart-zero {
+    stroke: var(--line);
+    stroke-width: 1;
+    stroke-dasharray: 4 5;
+}
+
+.chart-line {
+    fill: none;
+    stroke: var(--accent);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2.5;
+    vector-effect: non-scaling-stroke;
+}
+
+.chart-axis-label {
+    fill: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+}
+
+.chart-point {
+    fill: var(--accent);
+    stroke: var(--panel);
+    stroke-width: 2;
+    cursor: pointer;
+    vector-effect: non-scaling-stroke;
+}
+
+.chart-point.selected {
+    fill: #fff;
+    r: 5.5;
+}
+
+.chart-point:focus-visible {
+    outline: none;
+    stroke: #fff;
+    stroke-width: 3;
+}
+
+.chart-legend {
+    display: flex;
+    justify-content: space-between;
+    padding-left: 27px;
 }
 
 .analysis-meta {
@@ -490,6 +587,11 @@ textarea:focus {
 .icon-button:disabled {
     opacity: 0.35;
     cursor: default;
+}
+
+.flip-button {
+    margin-left: 4px;
+    color: var(--accent);
 }
 
 .move-counter {
@@ -717,6 +819,17 @@ h3 {
 
     .summary-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .eval-chart-heading {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .analysis-meta {
+        max-width: 145px;
+        overflow-wrap: anywhere;
     }
 
     .move-row {

@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js'
+import { buildCsv } from './report.js'
 
 const examplePgn = `1. e4 e5 2. Nf3 Nc6
 3. Bc4 Bc5 4. c3 Nf6
@@ -33,10 +34,13 @@ const summaryAnalyzed = document.querySelector('#summary-analyzed')
 const summaryGood = document.querySelector('#summary-good')
 const summaryInaccuracies = document.querySelector('#summary-inaccuracies')
 const summaryMistakes = document.querySelector('#summary-mistakes')
+const evalChart = document.querySelector('#eval-chart')
+const downloadReport = document.querySelector('#download-report')
 const previousButton = document.querySelector('#previous-move')
 const nextButton = document.querySelector('#next-move')
 const firstButton = document.querySelector('#first-move')
 const lastButton = document.querySelector('#last-move')
+const flipBoardButton = document.querySelector('#flip-board')
 
 const worker = new Worker('./analysis-worker.js')
 let requestId = 0
@@ -44,6 +48,8 @@ let moves = []
 let moveResults = []
 let currentPly = 0
 let startFen = new Chess().fen()
+let gameHeaders = {}
+let boardFlipped = false
 
 pgnInput.value = examplePgn
 
@@ -84,6 +90,7 @@ form.addEventListener('submit', (event) => {
     analyzeButton.querySelector('span:last-child').textContent = 'Загрузка партии…'
     cancelButton.hidden = false
     cancelButton.disabled = false
+    downloadReport.disabled = true
 
     if (requestId) worker.postMessage({ type: 'cancel', requestId })
     requestId += 1
@@ -101,6 +108,16 @@ cancelButton.addEventListener('click', () => {
     worker.postMessage({ type: 'cancel', requestId })
 })
 
+downloadReport.addEventListener('click', () => {
+    const csv = buildCsv(gameHeaders, moves, moveResults)
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'chess-analysis.csv'
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+})
+
 worker.addEventListener('message', ({ data }) => {
     if (data.requestId !== requestId) return
 
@@ -115,10 +132,15 @@ worker.addEventListener('message', ({ data }) => {
         moveResults = Array(moves.length).fill(null)
         currentPly = 0
         startFen = data.startFen
+        gameHeaders = data.headers
         analysisPanel.hidden = false
-        gameMeta.textContent = [data.headers.White, data.headers.Black].filter(Boolean).join(' — ')
+        const players = [data.headers.White, data.headers.Black].filter(Boolean).join(' — ')
+        gameMeta.textContent = [players, data.headers.Result && data.headers.Result !== '*' ? data.headers.Result : '']
+            .filter(Boolean)
+            .join(' · ') || 'Партия без заголовков'
         engineLabel.textContent = `ЛОКАЛЬНЫЙ ДВИЖОК · ${engineLevel.selectedOptions[0].text.toUpperCase()}`
         renderMoveRows()
+        renderEvaluationChart()
         updateSummary()
         renderPosition()
         analysisProgress.textContent = `0 / ${moves.length}`
@@ -131,6 +153,7 @@ worker.addEventListener('message', ({ data }) => {
     if (data.type === 'move-result') {
         moveResults[data.index] = data.result
         updateMoveRow(data.index)
+        renderEvaluationChart()
         updateSummary()
         if (currentPly === data.index + 1) renderPosition()
         return
@@ -146,6 +169,7 @@ worker.addEventListener('message', ({ data }) => {
         if (data.type === 'complete') {
             analysisProgress.textContent = 'Готово'
             analysisBar.value = analysisBar.max
+            downloadReport.disabled = false
         } else {
             analysisProgress.textContent = `Остановлено · ${moveResults.filter(Boolean).length} / ${moves.length}`
         }
@@ -162,6 +186,11 @@ previousButton.addEventListener('click', () => setPly(currentPly - 1))
 nextButton.addEventListener('click', () => setPly(currentPly + 1))
 firstButton.addEventListener('click', () => setPly(0))
 lastButton.addEventListener('click', () => setPly(moves.length))
+flipBoardButton.addEventListener('click', () => {
+    boardFlipped = !boardFlipped
+    flipBoardButton.setAttribute('aria-pressed', String(boardFlipped))
+    renderPosition()
+})
 
 document.addEventListener('keydown', (event) => {
     if (analysisPanel.hidden || event.altKey || event.ctrlKey || event.metaKey) return
@@ -262,13 +291,14 @@ function renderPosition() {
     const chess = new Chess(fen)
     const squares = chess.board()
     const previousMove = currentPly > 0 ? moves[currentPly - 1] : null
-    const ranks = ['8', '7', '6', '5', '4', '3', '2', '1']
-    const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+    const ranks = boardFlipped ? ['1', '2', '3', '4', '5', '6', '7', '8'] : ['8', '7', '6', '5', '4', '3', '2', '1']
+    const files = boardFlipped ? ['h', 'g', 'f', 'e', 'd', 'c', 'b', 'a'] : ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
 
     board.replaceChildren()
-    squares.forEach((rank, rowIndex) => {
-        rank.forEach((piece, columnIndex) => {
-            const squareName = `${files[columnIndex]}${ranks[rowIndex]}`
+    ranks.forEach((rank, rowIndex) => {
+        files.forEach((file, columnIndex) => {
+            const squareName = `${file}${rank}`
+            const piece = squares[8 - Number(rank)][file.charCodeAt(0) - 97]
             const square = document.createElement('div')
             square.className = `square ${(rowIndex + columnIndex) % 2 === 0 ? 'light' : 'dark'}`
             square.setAttribute('role', 'gridcell')
@@ -321,6 +351,87 @@ function renderPosition() {
 
     moveList.querySelectorAll('.move-row').forEach((row) => {
         row.classList.toggle('selected', Number(row.dataset.ply) === currentPly)
+    })
+    updateChartSelection()
+}
+
+function renderEvaluationChart() {
+    const namespace = 'http://www.w3.org/2000/svg'
+    const width = 640
+    const height = 150
+    const left = 28
+    const right = 12
+    const top = 14
+    const bottom = 16
+    const middle = height / 2
+    const amplitude = middle - top
+    const maxScore = 500
+    const scores = moveResults
+        .map((result, index) => result ? { result, index } : null)
+        .filter(Boolean)
+
+    evalChart.replaceChildren()
+
+    const addElement = (tag, attributes, text = '') => {
+        const element = document.createElementNS(namespace, tag)
+        Object.entries(attributes).forEach(([name, value]) => element.setAttribute(name, String(value)))
+        if (text) element.textContent = text
+        evalChart.append(element)
+        return element
+    }
+
+    addElement('line', { x1: left, y1: middle, x2: width - right, y2: middle, class: 'chart-zero' })
+    addElement('text', { x: 2, y: top + 4, class: 'chart-axis-label' }, '+5')
+    addElement('text', { x: 8, y: middle + 4, class: 'chart-axis-label' }, '0')
+    addElement('text', { x: 2, y: height - bottom, class: 'chart-axis-label' }, '−5')
+
+    const points = scores.map(({ result, index }) => {
+        const x = scores.length < 2
+            ? width / 2
+            : left + (index / Math.max(1, moves.length - 1)) * (width - left - right)
+        const score = Math.max(-maxScore, Math.min(maxScore, result.evalScore ?? 0))
+        return {
+            index,
+            x,
+            y: middle - (score / maxScore) * amplitude,
+            score,
+            result
+        }
+    })
+
+    if (points.length) {
+        addElement('polyline', {
+            points: points.map(({ x, y }) => `${x},${y}`).join(' '),
+            class: 'chart-line'
+        })
+    }
+
+    points.forEach(({ index, x, y, score, result }) => {
+        const point = addElement('circle', {
+            cx: x,
+            cy: y,
+            r: 4,
+            tabindex: 0,
+            role: 'button',
+            'aria-label': `Ход ${index + 1}: ${formatEvaluation(score)}; ${result.verdict}`,
+            class: `chart-point${currentPly === index + 1 ? ' selected' : ''}`
+        })
+        const title = document.createElementNS(namespace, 'title')
+        title.textContent = `Ход ${index + 1}: ${formatEvaluation(score)}`
+        point.append(title)
+        point.addEventListener('click', () => setPly(index + 1))
+        point.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                setPly(index + 1)
+            }
+        })
+    })
+}
+
+function updateChartSelection() {
+    evalChart.querySelectorAll('.chart-point').forEach((point, index) => {
+        point.classList.toggle('selected', index + 1 === currentPly)
     })
 }
 

@@ -6,7 +6,8 @@ Arslanov Chess site or send game data to a server.
 
 Players can paste PGN or load a `.pgn`/`.txt` file, select quick, balanced, or
 deeper analysis, stop a long run, and review engine recommendations and move
-quality. Use the arrow keys to step through the game.
+quality. The evaluation graph is clickable, the board can be flipped, results
+can be downloaded as CSV, and arrow keys step through the game.
 
 ## Development
 

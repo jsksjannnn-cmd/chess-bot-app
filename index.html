@@ -73,7 +73,12 @@
                         <p class="eyebrow">ШАГ 2</p>
                         <h2 id="analysis-title">Разбор партии</h2>
                     </div>
-                    <div class="analysis-meta" id="game-meta"></div>
+                    <div class="analysis-heading-actions">
+                        <div class="analysis-meta" id="game-meta"></div>
+                        <button class="secondary-button export-button" id="download-report" type="button" disabled>
+                            Скачать CSV
+                        </button>
+                    </div>
                 </div>
 
                 <div class="summary-grid" id="summary-grid" aria-label="Сводка разбора">
@@ -82,6 +87,15 @@
                     <div class="summary-card"><strong id="summary-inaccuracies">0</strong><span>неточности</span></div>
                     <div class="summary-card"><strong id="summary-mistakes">0</strong><span>ошибки</span></div>
                 </div>
+
+                <section class="eval-chart-panel" aria-labelledby="eval-chart-title">
+                    <div class="eval-chart-heading">
+                        <h3 id="eval-chart-title">Перевес по ходу партии</h3>
+                        <span>Нажмите на точку, чтобы перейти к ходу</span>
+                    </div>
+                    <svg id="eval-chart" class="eval-chart" viewBox="0 0 640 150" role="img" aria-label="График оценки позиции: положительное значение в пользу белых"></svg>
+                    <div class="chart-legend"><span>↑ белые</span><span>↓ чёрные</span></div>
+                </section>
 
                 <div class="analysis-layout">
                     <section class="board-panel" aria-label="Шахматная доска">
@@ -97,6 +111,7 @@
                             <span class="move-counter" id="move-counter">0 / 0</span>
                             <button class="icon-button" id="next-move" type="button" aria-label="Следующий ход" title="Следующий ход">→</button>
                             <button class="icon-button" id="last-move" type="button" aria-label="Конец партии" title="В конец">↦</button>
+                            <button class="icon-button flip-button" id="flip-board" type="button" aria-label="Повернуть доску" aria-pressed="false" title="Повернуть доску">⇄</button>
                         </div>
                         <p class="board-note" id="board-note">Позиция до первого хода</p>
                     </section>
