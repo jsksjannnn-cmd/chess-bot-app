@@ -1,16 +1,120 @@
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Анализ шахмат</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            color-scheme: light dark;
+            --bg: var(--tg-theme-bg-color, #f5f7fa);
+            --text: var(--tg-theme-text-color, #1f2937);
+            --hint: var(--tg-theme-hint-color, #6b7280);
+            --button: var(--tg-theme-button-color, #3390ec);
+            --button-text: var(--tg-theme-button-text-color, #ffffff);
+            --secondary: var(--tg-theme-secondary-bg-color, #ffffff);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            margin: 0;
+            display: grid;
+            place-items: center;
+            padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        .card {
+            width: min(100%, 420px);
+            padding: 28px 20px 20px;
+            text-align: center;
+            background: var(--secondary);
+            border-radius: 20px;
+            box-shadow: 0 12px 32px rgba(31, 41, 55, 0.12);
+        }
+
+        .icon {
+            width: 72px;
+            height: 72px;
+            margin: 0 auto 16px;
+            display: grid;
+            place-items: center;
+            border-radius: 18px;
+            background: var(--button);
+            color: var(--button-text);
+            font-size: 38px;
+            line-height: 1;
+        }
+
+        h1 {
+            margin: 0 0 8px;
+            font-size: 24px;
+        }
+
+        p {
+            min-height: 40px;
+            margin: 0 0 20px;
+            color: var(--hint);
+            font-size: 15px;
+            line-height: 1.35;
+        }
+
+        button {
+            width: 100%;
+            min-height: 52px;
+            border: 0;
+            border-radius: 12px;
+            background: var(--button);
+            color: var(--button-text);
+            font: inherit;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 120ms ease, opacity 120ms ease;
+        }
+
+        button:active {
+            transform: scale(0.98);
+            opacity: 0.85;
+        }
+
+        button:focus-visible {
+            outline: 3px solid color-mix(in srgb, var(--button) 35%, transparent);
+            outline-offset: 3px;
+        }
+    </style>
 </head>
 <body>
-    <h3>Анализ шахмат</h3>
-    <button onclick="window.Telegram.WebApp.openLink('https://arslanovchess.com/games-analysis?tab=analysis')">
-        Открыть анализ
-    </button>
+    <main class="card">
+        <div class="icon" aria-hidden="true">♞</div>
+        <h1>Анализ шахмат</h1>
+        <p>Откройте страницу анализа партий и изучите лучшие ходы.</p>
+        <button id="open-analysis" type="button">Открыть анализ</button>
+    </main>
+
     <script>
-        window.Telegram.WebApp.ready();
+        const url = "https://arslanovchess.com/games-analysis?tab=analysis";
+        const webApp = window.Telegram && window.Telegram.WebApp;
+
+        if (webApp) {
+            webApp.ready();
+            webApp.expand();
+        }
+
+        document.getElementById("open-analysis").addEventListener("click", function () {
+            if (webApp) {
+                webApp.openLink(url);
+            } else {
+                window.location.href = url;
+            }
+        });
     </script>
 </body>
 </html>
